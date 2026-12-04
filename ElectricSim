@@ -1,11 +1,14 @@
 import pygame
 import numpy as np
-pygame.init()
+from sympy import Matrix
+
 
 #COLORS
 BLUEPRINT = (42, 49, 63)
 NAVY = (31, 36, 46)
+BLACK = (0,0,0)
 WHITE = (255,255,255)
+RED = (255,0,0)
 
 #INIT SCREEN
 pygame.init()
@@ -14,106 +17,373 @@ SCREEN_SIZE_X = 640
 SCREEN_SIZE_Y = 480 
 RESOLUTION = (SCREEN_SIZE_X,SCREEN_SIZE_Y)
 window = pygame.display.set_mode(RESOLUTION)
-
+debugger = False
 
 #PROPERTIES
-GRIDSIZE = 100
 DEFAULT_FONT = "Arial"
 DEFAULT_FONT_SIZE = 25
+MOUSECOORDX = 0
+MOUSECOORDY = 0
+ROWS = 5
+COLUMNS = 5
+BOX_SIZE = 50
+LINE_WIDTH = 5
+NODE_RADIUS = 10
+
+EDGES = {}
+NODES_BASKET = {}
+TWO_NODES = []
+
 
 #MAIN COMPONENTS
-class Component:
-    def __init__(self):
-        return
-
-class CircuitSolver:
-
-    #TO DO    
-        #INTEGRATE NODE DETECTOR
-        #INTEGRATE EDGE DETECTOR
-        #INTEGRATE RESISTOR DETECTOR
-    
-    def __init__(self):
-        return 
 
 class UI:
-    def __init__(self, xpos: int, ypos: int, font: str = None, fontSize: int = None):
+    def __init__(self, xpos: int, ypos: int, font: str = None, fontSize: int = None, color : tuple = None):
+        if color is None:
+            color = WHITE
         if font is None:
             font = DEFAULT_FONT
         if fontSize is None:
             fontSize = DEFAULT_FONT_SIZE
         self.xpos = xpos
         self.ypos = ypos
+        self.color = color
         self.font = font
         self.fontSize = fontSize
+        self.font = pygame.font.SysFont(self.font, self.fontSize)
         return
 
-    def UIDisplay(self, text : str):
-        font = pygame.font.SysFont(self.font, self.fontSize)
-        text = font.render(text, True, WHITE)
+    def textDisplay(self, text : str):
+        text = self.font.render(text, True, self.color)
         window.blit(text, (self.xpos, self.ypos))
         return 
 
-class Grid:    
+#CHANGE OF PLANS, NODES SHOULD BE ITS OWN CLASS NOW
 
-    def __init__(self, sideLength : int, xpos : int, ypos : int):
-        self.xpos = xpos
-        self.ypos = ypos
-        self.position = (self.xpos, self.ypos)
-        self.sideLength = sideLength
-        self.size = (self.sideLength, self.sideLength)
+class Solve:
+    def __init__(self, Matrix: Matrix):
+
+        self.A = Matrix
+        self.ARed = self.A[:, :-1]  # LAST NODE GROUNDED
+
+        # INPUTS
+        self.resistance = np.array([
+            edge.resistance if edge.edgeType == 2 else 1.0
+            for edge in EDGES.values()
+        ], dtype=float)
+
+        self.b = np.array([edge.voltage if edge.edgeType == 1 else 0.0 for edge in EDGES.values()], dtype=float).reshape(-1, 1)
+        try:
+            self.f = np.ones((self.A.shape[1]-1, 1))
+        except:
+            self.f = np.zeros((self.A.shape[0], 1))
+
+        # SOLUTIONS
+        self.C = np.diag(1 / self.resistance)
+
+        self.stiffnessMatrix = self.ARed.T @ self.C @ self.ARed
+
+        self.rightHandSide = self.ARed.T @ self.C @ self.b - self.f
+        
+        # CHOLESKY DECOMPOSITION 
+        # We can use cholesky because the matrix is symmetric. More efficient than using LU Factorization 
+        # A^T * C * A * x = A^T * C * b - f -> FUNDAMENTAL EQUATION
+
+        self.choleskyDecomp = np.linalg.cholesky(self.stiffnessMatrix)
+
+        # FORWARD SUBSTITUTION Lz = r
+        self.z = np.linalg.solve(self.choleskyDecomp, self.rightHandSide)
+
+        # BACKWARD SUBSTITUTION L^T*x = z
+        self.x = np.linalg.solve(self.choleskyDecomp.T, self.z)
+
+        # VOLTAGE DIFFERENCES
+        self.e = self.b - self.ARed @ self.x
+
+        # EDGE CURRENTS
+        self.y = self.C @ self.e
+
+        # KIRCHHOFF'S CURRENT LAW VERIFICATION
+        self.KCL = np.linalg.norm(self.ARed.T @ self.y - self.f)
+
+        for i, node in enumerate(NODES_BASKET.values()):
+            if i == self.A.shape[1] - 1:
+                node.voltage = 0.0
+            else:
+                node.voltage = round(float(self.x[i, 0]), 2)
+
+        for i, node in enumerate(EDGES.values()):
+            i = 8  
+
+    def __str__(self):                  #CHAT GPT THANK YOU SO MUCH (DEBUG PRINTOUT)
+        data = {
+        "Grounded Incidence Matrix": self.ARed,
+        "Conductance Matrix": self.C,
+        "Right Hand Side": self.rightHandSide,
+        "K-Matrix": self.stiffnessMatrix,
+        "Cholesky (L)": self.choleskyDecomp,
+        "b-Matrix" : getattr(self, "b", "Unavailable"),
+        "Voltage on node": getattr(self, "x", "Unavailable"),
+        "Voltage drop" : getattr(self, "e", "Unavailable"),
+        "KCL Norm" : self.KCL
+    }
+
+        columns = []
+        widths = []
+
+        for title, matrix in data.items():
+            if isinstance(matrix, np.ndarray):
+                lines = np.array2string(matrix, precision=3).splitlines()
+            else:
+                lines = str(matrix).splitlines()
+
+            lines = [title, ""] + lines
+            columns.append(lines)
+            widths.append(max(len(line) for line in lines) + 4)
+
+        height = max(len(col) for col in columns)
+        result = f"\nGrounded Node: node-{self.A.shape[1]}\n\n"
+
+        for i in range(height):
+            for j in range(len(columns)):
+                col = columns[j]
+                line = col[i] if i < len(col) else ""
+                result += line.ljust(widths[j])
+
+            result += "\n"
+
+        return result
+
+class Node:
+    id = 0
+    def __init__(self, pos: tuple, voltage : int = None):
+        if voltage is not None:
+            self.voltage = voltage
+        self.voltage = 0
+        self.position = pos
+        self.id = Node.id
+        Node.id += 1
+
+
+    def __repr__(self):
+        return f"Position : {self.position}, Id : {self.id}"
+
+
+class Edge:
+    counter = 0
+    def __init__(self, connection : tuple):
+        self.id = Edge.counter
+        Edge.counter += 1
+        self.edgeType = 0
+        self.resistance = 0
+        self.voltage = 0
+        self.connection = connection
+        self.connection1 = connection[0].position
+        self.connection2 = connection[1].position
+        self.node_ids = tuple(node.id for node in connection)
+    def __repr__(self):
+        return f"Connection : {self.connection1}, {self.connection2}, Id : {self.id}"
+
+    def addVoltage(self, voltage : int):
+        if self.resistance > 0:
+            print("A voltage node cannot be a resistance node")
+        self.edgeType = 1
+        self.voltage += voltage
+        print(f"Voltage is now {self.voltage}")
+
+    def addResistance(self, resistance : int):
+        self.edgeType = 2
+        self.resistance = resistance
+
+    def isClicked(self, mpos): #ORTHOGONAL VECTORS
+        x, y = mpos
+        a1 = np.array(self.connection1, dtype=float)
+        a2 = np.array(self.connection2, dtype=float)
+        m = np.array((x,y), dtype=float)
+
+        #CALIBRATE CENTER
+        v = m - a1
+        w = a2 - a1
+
+        #PROJECTION VECTOR
+        p = (w @ v) / (v @ v)
+        e = w - p * v
+
+        distance = np.linalg.norm(e)
+
+        if distance < 20:
+            return True
+        return False 
+
+
+class Matrix:
+
+    def __init__(self, edge_data, node_data):
+        self.edgeData = edge_data
+        self.nodeData = node_data
+
+    def appendIndices(self):
+        zeros = np.zeros((len(self.edgeData), len(self.nodeData)))
+        row, column = zeros.shape 
+
+        #ROW IS THE NUMBER OF NODES
+        #COLUMN IS THE NUMBER OF EDGES
+        
+        i = 0
+
+        for edge in self.edgeData.values():
+            n1, n2 = edge.node_ids
+
+            zeros[i, n1] = -1
+            zeros[i, n2] = 1
+            i += 1
+
+        return zeros
+
     
-    def display(self): 
-        return pygame.draw.rect(window, (NAVY), (self.position, self.size))
+class Grid:
+    SPACING = 5
+    def __init__(self, row : int=5, column : int=5, side :int = 70):
+        self.matrix = np.zeros((row, column))
+        self.m, self.n = self.matrix.shape
+        self.TILE_SIZE = side
+        return
+    
+    # CHECKS WHETHER THERE IS OR NOT YET EXISTING NODE IN THE NODE DICTIONARY
+    def __getNode(self, pos):
+        for node in NODES_BASKET.values():
+            if node.position == pos:
+                return node
 
-    def hoverDisplay(self):
+        node = Node(pos)
+        NODES_BASKET[node.id] = node
+
+        return node
+
+    # FUNCTION WHERE YOU WILL ADD THE NODES AND EDGES
+    def __addpoint(self, p1, p2):
+        n1 = self.__getNode(p1)
+        n2 = self.__getNode(p2)
+
+        for edge in EDGES.values():
+            if edge.connection == (n1, n2):
+                return
+
+            if edge.connection == (n2, n1):
+                return
+
+        EDGES[len(EDGES)] = Edge((n1, n2))
+    
+    def display(self, i: int=0, j:int=0, userInput=None):
+        grid_width = self.TILE_SIZE * self.n
+        grid_height = self.TILE_SIZE * self.m
+
+        start_x = (SCREEN_SIZE_X - grid_width) // 2
+        start_y = (SCREEN_SIZE_Y - grid_height) // 2
+        
+        tile = pygame.Rect(start_x+j*(self.TILE_SIZE+self.SPACING),start_y+i*(self.TILE_SIZE+self.SPACING),self.TILE_SIZE,self.TILE_SIZE)
+
+        if self.matrix[i,j] == 0:
+            pygame.draw.rect(window, (NAVY), tile)
+        elif self.matrix[i,j] == 1.0:
+            pygame.draw.rect(window, (NAVY), tile)
+            pygame.draw.circle(window, (WHITE), tile.center, NODE_RADIUS)
+
+        if tile.collidepoint(pygame.mouse.get_pos()):
+            pygame.draw.rect(window, (WHITE), tile,1)
+            if pygame.mouse.get_just_pressed()[0]:      
+                if not tile:
+                    TWO_NODES.clear()
+                self.matrix[i,j] = 1
+                if tile.center not in TWO_NODES:
+                    TWO_NODES.append(tile.center)
+
+
+        if len(TWO_NODES) == 2:
+            self.__addpoint(TWO_NODES[0],TWO_NODES[1])
+            TWO_NODES.clear()
+        elif len(TWO_NODES) == 1:
+            pos = pygame.mouse.get_pos()
+            pygame.draw.line(window, WHITE, TWO_NODES[0], pos, LINE_WIDTH)
+
+    
+    
+    def render(self, userInput = None):
+        for i in range(self.m):
+            for j in range(self.n):
+                self.display(i,j)
+
+        for edge in EDGES.values():
+            #print(n1.Position,n2.Position)
+            pygame.draw.line(window, WHITE, edge.connection1, edge.connection2, LINE_WIDTH)
         return
 
-class GridRenderer:
 
-    #TO DO:
-        #MAKE HITBOX LATER
-        #CHANGE THE DISPLAY LOGIC, DISPLAY SHOULD BE ABLE TO DISPLAY ON ITS OWN.
 
-    def __init__(self, gd : Grid, gridRendSize : tuple =None):
 
-        if gridRendSize is None:
-            gridRendSize = (5,5)
 
-        self.grid = gd
-        self.space = gd*0.10
-        self.gridRendSize = np.zeros((gridRendSize))
-
-    def render(self):
-        for _ in self.gridRendSize:
-            self.grid.display()
-        return 
-
-#GRID SETUP
-grid = Grid(GRIDSIZE, SCREEN_SIZE_X/2-GRIDSIZE/2, SCREEN_SIZE_Y/2-GRIDSIZE/2)
 
 
 #SETUP
-MOUSECOORDX = 0
-MOUSECOORDY = 0
+grid = Grid(ROWS, COLUMNS, BOX_SIZE)
+counter = 1
 
 while True:
-
-#ALL UI DISPLAYS HERE 
+    #ALL UI DISPLAYS HERE 
     window.fill(BLUEPRINT)
+    
+    #GRID SETUP
+    grid.render()
+    mat = Matrix(EDGES, NODES_BASKET).appendIndices()
+    
+    solver = Solve(mat)    
+    
+    try:
+        solver.displaySolution()
+    except:
+        pass   
+
+
+
     #MOUSE COORD DISPLAY
     coordUI = UI(0, 465, None, 10)
-    coordUI.UIDisplay(f"x = {MOUSECOORDX}   y = {MOUSECOORDY}")
-
+    coordUI.textDisplay(f"x = {MOUSECOORDX}   y = {MOUSECOORDY}")
+    
     for event in pygame.event.get():
+        x, y = pygame.mouse.get_pos()
+        #DEBUGGER [ENTER]
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 1:
+                print(solver)      
+            #DISPLAY EDGES
+            for edge in EDGES.values():
+                if event.button == 3 and edge.isClicked((x,y)):
+                    print(f"You clicked edge: {edge}")
+                    print(f"Adding 1V to the edge.. ")
+                    edge.addVoltage(1)
+
+
+        #MOUSE TRACKER
         if event.type == pygame.MOUSEMOTION:
-            #MOUSE TRACKER
-            x, y = pygame.mouse.get_pos()
+
             MOUSECOORDX = x
             MOUSECOORDY = y
 
+
+        for edge in EDGES.values():
+             edge.isClicked((x,y))
+            
+
         if event.type == pygame.QUIT:
             exit()
+
+    #DISPLAY NODE VOLTAGE
+    for node in NODES_BASKET.values():
+        disp = UI(node.position[0]-10, node.position[1]-50, "freesansbold.ttf", 30, RED)
+        disp.textDisplay(f"{node.voltage}")
+
+
+
 
 
     pygame.display.flip()
