@@ -2,3 +2,5 @@
 
 Hi! My name is Eljan Fernandez and welcome to my portfolio! I haven't really polished my Github yet, but I'll keep this update. :) 
 For now, hopefully you appreciate some of my works :D
+
+Also, I've been doing a lot of Maths and Programming recently so prepare for some Maths + Programming related works.
