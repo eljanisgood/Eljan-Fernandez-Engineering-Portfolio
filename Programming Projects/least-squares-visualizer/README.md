@@ -21,57 +21,23 @@ The best-fit line is calculated from the points and eased toward the latest fit 
 
 The math here is very straightforward
 
-The program fits a straight line \(y = mx + c\) to a set of \((x,y)\) points using the **least squares method**.
+This program fits a straight line, `y = mx + c`, to a set of `(x, y)` points using the least squares method.
 
-For \(n\) points, the code builds the matrix equation
+For each point, the fitted value is:
 
-\[
-A\mathbf{x} \approx \mathbf{b},
-\qquad
-A =
-\begin{bmatrix}
-1 & x_1 \\
-1 & x_2 \\
-\vdots & \vdots \\
-1 & x_n
-\end{bmatrix},
-\qquad
-\mathbf{x} =
-\begin{bmatrix}
-c \\
-m
-\end{bmatrix},
-\qquad
-\mathbf{b} =
-\begin{bmatrix}
-y_1 \\
-y_2 \\
-\vdots \\
-y_n
-\end{bmatrix}.
-\]
+```text
+predicted y = m × x + c
 
-The best-fit coefficients are found by solving
+The code arranges the input points into a matrix equation:
+A × coeffs ≈ b
 
-\[
-\hat{\mathbf{x}}
-=
-\underset{\mathbf{x}}{\operatorname{argmin}}
-\left\|A\mathbf{x}-\mathbf{b}\right\|_2.
-\]
+A = [1  x₁]       coeffs = [c]       b = [y₁]
+    [1  x₂]                [m]           [y₂]
+    [⋮   ⋮ ]                              [⋮ ]
+    [1  xₙ]                              [yₙ]
 
-Here, \(\hat{\mathbf{x}} = \begin{bmatrix}c & m\end{bmatrix}^{T}\). The code then calculates the fitted values and residuals:
+The fitted values and residuals are then calculated as:
+P = A × coeffs
+e = b - P
 
-\[
-\mathbf{P} = A\hat{\mathbf{x}},
-\qquad
-\mathbf{e} = \mathbf{b} - \mathbf{P}.
-\]
-
-Each residual is the vertical difference between an input point and the fitted line. The least squares solution chooses \(m\) and \(c\) to minimize the sum of squared residuals:
-
-\[
-\sum_{i=1}^{n} \left(y_i - (mx_i+c)\right)^2.
-\]
-
-The solver uses `numpy.linalg.lstsq` to compute the coefficients. In the returned equation, \(m\) is the slope and \(c\) is the \(y\)-intercept.
+Each residual is the vertical difference between an observed y-value and the value predicted by the fitted line. The solver chooses the line that minimizes the sum of squared residuals.
