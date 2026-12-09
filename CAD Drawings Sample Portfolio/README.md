@@ -1,5 +1,7 @@
 # CAD Drawings Sample Portfolio
 
-This folder is for selected CAD drawing samples prepared by Eljan Fernandez.
+This folder is for selected CAD drawing samples prepared by me.
 
-The samples demonstrate 2D drafting, drawing layout, dimensioning, tolerances, and mechanical component detailing.
+These samples demonstrate 2D drafting, drawing layout, dimensioning, tolerances (for some), and mechanical component detailing.
+
+I'll be adding more drawings with GD&T
