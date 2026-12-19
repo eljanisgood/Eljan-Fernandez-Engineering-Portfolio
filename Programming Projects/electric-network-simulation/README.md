@@ -68,7 +68,7 @@ C=\begin{bmatrix}
 0&0&1/3
 \end{bmatrix},
 \quad
-b=\begin{bmatrix}12 \\ 0 \\ 0\end{bmatrix}
+b=\begin{bmatrix}12\\0\\0\end{bmatrix}
 $$
 
 The current implementation assigns a default resistance of 1 Ω to the voltage source branch.
