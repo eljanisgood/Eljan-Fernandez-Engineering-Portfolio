@@ -8,15 +8,15 @@ Also, I've been doing a lot of Maths and Programming recently so prepare for som
 Feel free to browse all of my projects in this repository!
 
 ## Directory
-### 3D Printing Designs
+#### 1. 3D Printing Designs
 
-## CAD Drawings Sample Portfolio
+### 2. CAD Drawings Sample Portfolio
 
-## CFD Studies
+### 3. CFD Studies
 
-## Creativity and Research
+### 4. Creativity and Research
 This is where I would document all of my personal engineering projects/research
 
-## FEA Studies
+### 5. FEA Studies
 
-## Programming Projects
+### 6. Programming Projects
