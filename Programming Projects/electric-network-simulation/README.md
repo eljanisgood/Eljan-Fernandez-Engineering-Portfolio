@@ -59,17 +59,27 @@ $$
 
 ### 2. Conductance Matrix
 
-The conductance matrix and voltage source vector are:
+The conductance matrix is constructed using the reciprocal of each branch resistance.
 
 $$
-C=\begin{bmatrix}
-1&0&0\\
-0&1/2&0\\
-0&0&1/3
-\end{bmatrix},
-\quad
-b=\begin{bmatrix}12\\0\\0\end{bmatrix}
+C = \begin{bmatrix}
+1 & 0 & 0 \\
+0 & \frac{1}{2} & 0 \\
+0 & 0 & \frac{1}{3}
+\end{bmatrix}
 $$
+
+The applied voltage source vector is:
+
+$$
+b = \begin{bmatrix}
+12 \\
+0 \\
+0
+\end{bmatrix}
+$$
+
+The current implementation assigns a default resistance of 1 Ω to the voltage source branch.
 
 The current implementation assigns a default resistance of 1 Ω to the voltage source branch.
 
@@ -111,23 +121,39 @@ $$L^Tx=z$$
 
 ### 5. Results
 
-| Node | Voltage |
-|---|---:|
-| Node 1 | 10 V |
-| Node 2 | 6 V |
-| Node 3 (Ground) | 0 V |
+The calculated nodal voltage vector is:
 
-The edge currents are obtained using:
+$$
+x = \begin{bmatrix}
+10 \\
+6
+\end{bmatrix}
+\text{ V}
+$$
 
-$$y=C(b-A_rx)$$
+Node 3 is grounded at 0 V.
 
-$$y=\begin{bmatrix}2\\2\\2\end{bmatrix}\text{ A}$$
+The edge currents are calculated using:
 
-Kirchhoff's Current Law is verified through the residual:
+$$
+y = C(b-A_rx)
+$$
 
-$$\|A_r^Ty\|_2=0$$
+$$
+y = \begin{bmatrix}
+2 \\
+2 \\
+2
+\end{bmatrix}
+\text{ A}
+$$
 
-This demonstrates how graph theory, vector spaces, matrix factorization, and electrical circuit analysis can be combined into a computational solver.
+Kirchhoff's Current Law is verified by evaluating the residual:
+
+$$
+\left\|A_r^Ty\right\|_2 = 0
+$$
+
 
 ### Limitations
 
