@@ -7,7 +7,7 @@ Also, I've been doing a lot of Maths and Programming recently so prepare for som
 
 Feel free to browse all of my projects in this repository!
 
-## Directory
+## Contents
 ### 1. 3D Printing Designs
 
 ### 2. CAD Drawings Sample Portfolio
