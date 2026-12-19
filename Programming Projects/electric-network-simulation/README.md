@@ -158,7 +158,7 @@ $$
 
 ### Limitations
 
-This implementation is an educational prototype intended to demonstrate applied linear algebra. Ideal voltage sources, zero-resistance wires, and arbitrary circuit configurations are not yet fully supported.
+Ideal voltage sources, zero-resistance wires, and arbitrary circuit configurations are not yet fully supported.
 
 ### Vector Spaces and Orthogonality
 
