@@ -95,19 +95,18 @@ Substituting the matrices:
 
 $$
 \begin{bmatrix}
-\frac{3}{2} & -\frac{1}{2} \\
--\frac{1}{2} & \frac{5}{6}
+\tfrac{3}{2} & -\tfrac{1}{2} \\
+-\tfrac{1}{2} & \tfrac{5}{6}
 \end{bmatrix}
 \begin{bmatrix}
-V_1 \\
-V_2
+V_1 \\ V_2
 \end{bmatrix}
 =
 \begin{bmatrix}
-12 \\
-0
+12 \\ 0
 \end{bmatrix}
 $$
+
 
 ### 4. Cholesky Decomposition
 
